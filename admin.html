@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en" class="region-us">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin • Techfy Reviews</title>
+    <meta name="description" content="Admin login and post editor" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>Techfy Reviews</h1>
+      <p class="tagline">The Latest Gadgets: Honest Reviews, Expert Analysis, and Tech News.</p>
+      <nav class="site-nav">
+        <a href="index.html">Home</a>
+        <a href="blog.html">Archive</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="disclaimer.html">Disclaimer</a>
+        <a href="admin.html">Admin</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section id="login-card" class="form-card" style="display:none">
+        <h2>Admin Login</h2>
+        <p class="notice">Use your admin email and password.</p>
+        <form id="login-form">
+          <div class="form-group">
+            <label for="user">Email</label>
+            <input id="user" name="user" type="email" required />
+          </div>
+          <div class="form-group">
+            <label for="pass">Password</label>
+            <input id="pass" name="pass" type="password" required />
+          </div>
+          <div class="form-actions">
+            <button class="btn" type="submit">Log in</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="editor-card" class="form-card" style="display:none">
+        <h2>New Post</h2>
+        <form id="post-form">
+          <div class="form-group">
+            <label for="title">Title</label>
+            <input id="title" name="title" type="text" required />
+          </div>
+          <div class="form-group">
+            <label for="date">Date</label>
+            <input id="date" name="date" type="date" required readonly style="background-color: #f5f5f5; cursor: not-allowed;" />
+          </div>
+          <div class="form-group">
+            <label for="thumbnail">Thumbnail Image</label>
+            <input id="thumbnail" name="thumbnail" type="file" accept="image/*" />
+            <div id="thumbnail-preview" class="image-preview" style="display:none">
+              <img id="thumbnail-img" src="" alt="Thumbnail preview" />
+              <button type="button" id="remove-thumbnail" class="btn-small">Remove</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="content">Content</label>
+            <textarea id="content" name="content" required placeholder="Write your post..."></textarea>
+          </div>
+          <div class="form-group">
+            <label for="images">Additional Images</label>
+            <input id="images" name="images" type="file" accept="image/*" multiple />
+            <div id="images-preview" class="images-preview"></div>
+          </div>
+          <div class="form-actions">
+            <button class="btn" type="submit">Publish</button>
+            <button class="btn" type="button" id="logout-btn">Log out</button>
+          </div>
+        </form>
+        <p id="post-status" class="notice" style="display:none"></p>
+      </section>
+
+      <section id="manage-card" class="form-card" style="display:none">
+        <h2>Manage posts</h2>
+        <div id="s3-test-area" style="margin-bottom:12px">
+          <button id="s3-test-btn" class="btn-small" type="button" title="Upload a tiny test object to configured S3">S3 test</button>
+          <span id="s3-test-result" style="margin-left:8px;font-size:0.9rem;color:#333"></span>
+          <button id="cloudinary-test-btn" class="btn-small" type="button" style="margin-left:8px" title="Upload a tiny test object to Cloudinary">Cloudinary test</button>
+          <span id="cloudinary-test-result" style="margin-left:8px;font-size:0.9rem;color:#333"></span>
+        </div>
+        <ul class="post-list" id="manage-list"></ul>
+      </section>
+      <section id="messages-card" class="form-card" style="display:none">
+        <h2>Messages</h2>
+        <div class="form-group">
+          <input id="messages-search" type="search" placeholder="Search messages by name, email or text..." />
+        </div>
+        <ul class="post-list" id="messages-list"></ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <small>&copy; <span id="year"></span> Techfy Reviews</small>
+    </footer>
+
+    <script src="./posts.js"></script>
+    <script src="./script.js"></script>
+    <script>
+      (function(){
+        const loginCard = document.getElementById('login-card');
+        const editorCard = document.getElementById('editor-card');
+  const manageCard = document.getElementById('manage-card');
+        const manageList = document.getElementById('manage-list');
+        const messagesCard = document.getElementById('messages-card');
+        const messagesList = document.getElementById('messages-list');
+        const messagesSearch = document.getElementById('messages-search');
+
+        // Messages cache and render/filter helpers
+        let messagesCache = [];
+        function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+        function renderMessages(filter){
+          const q = String(filter||'').trim().toLowerCase();
+          const rows = messagesCache.filter(m => {
+            if(!q) return true;
+            return (m.name||'').toLowerCase().includes(q)
+              || (m.email||'').toLowerCase().includes(q)
+              || (m.message||'').toLowerCase().includes(q);
+          }).map(m => `
+                <li class="post" data-id="${m.id}">
+                  <article>
+                    <div class="post-content">
+                      <h3 class="post-title">${escapeHtml(m.name)} <small>&lt;${escapeHtml(m.email)}&gt;</small></h3>
+                      <p class="post-meta">${new Date(m.createdAt).toLocaleString()}</p>
+                      <div class="post-excerpt">${escapeHtml(m.message).replace(/\n/g,'<br/>')}</div>
+                      <div class="form-actions">
+                        <button type="button" class="btn-small delete-message-btn" data-id="${m.id}">Delete</button>
+                      </div>
+                    </div>
+                  </article>
+                </li>
+              `).join('');
+          messagesList.innerHTML = rows;
+        }
+        function debounce(fn, wait=250){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), wait); }; }
+        const postForm = document.getElementById('post-form');
+        const loginForm = document.getElementById('login-form');
+        const statusEl = document.getElementById('post-status');
+        const dateInput = document.getElementById('date');
+        const logoutBtn = document.getElementById('logout-btn');
+        const thumbnailInput = document.getElementById('thumbnail');
+        const thumbnailPreview = document.getElementById('thumbnail-preview');
+        const thumbnailImg = document.getElementById('thumbnail-img');
+        const removeThumbnailBtn = document.getElementById('remove-thumbnail');
+        const imagesInput = document.getElementById('images');
+        const imagesPreview = document.getElementById('images-preview');
+        
+        let currentThumbnail = null;
+        let currentImages = [];
+
+        function ensureVisibleLogin(){
+          loginCard.style.display = 'block';
+          editorCard.style.display = 'none';
+          manageCard.style.display = 'none';
+        }
+        ensureVisibleLogin();
+
+        function fileToBase64(file) {
+          return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+        }
+
+        function showThumbnailPreview(file) {
+          fileToBase64(file).then(base64 => {
+            currentThumbnail = base64;
+            thumbnailImg.src = base64;
+            thumbnailPreview.style.display = 'block';
+          });
+        }
+
+        function removeThumbnail() {
+          currentThumbnail = null;
+          thumbnailPreview.style.display = 'none';
+          thumbnailInput.value = '';
+        }
+
+        function showImagesPreview(files) {
+          imagesPreview.innerHTML = '';
+          currentImages = [];
+          
+          Array.from(files).forEach((file, index) => {
+            fileToBase64(file).then(base64 => {
+              currentImages.push(base64);
+              const div = document.createElement('div');
+              div.className = 'image-preview-item';
+              div.innerHTML = `
+                <img src="${base64}" alt="Image preview" />
+                <button type="button" class="btn-small" onclick="removeImage(${index})">Remove</button>`;
+              imagesPreview.appendChild(div);
+            });
+          });
+        }
+
+        function removeImage(index) {
+          currentImages.splice(index, 1);
+          const items = imagesPreview.children;
+          if (items[index]) items[index].remove();
+        }
+        window.removeImage = removeImage;
+
+        function setToday(){
+          const d = new Date();
+          const m = String(d.getMonth()+1).padStart(2,'0');
+          const day = String(d.getDate()).padStart(2,'0');
+          dateInput.value = `${d.getFullYear()}-${m}-${day}`;
+        }
+
+        function refreshUI(){
+          console.log('refreshUI called; Blog present?', !!window.Blog);
+          if(!window.Blog || typeof Blog.isAuthed !== 'function'){
+            console.log('Blog not present or missing isAuthed, showing login');
+            ensureVisibleLogin();
+            return;
+          }
+          console.log('Blog.isAuthed() =>', Blog.isAuthed());
+          if(Blog.isAuthed()){
+            loginCard.style.display = 'none';
+            editorCard.style.display = 'block';
+            manageCard.style.display = 'block';
+            setToday();
+            Blog.listenPostsForAdmin((posts)=>{
+              console.log('listenPostsForAdmin fetched', Array.isArray(posts)?posts.length:0, 'posts');
+              manageList.innerHTML = posts.map(p => `
+                  <li class="post" data-id="${p.__id}">
+                    <article>
+                      ${p.thumbnail?.url ? `<div class=\"post-thumbnail\"><img src=\"${p.thumbnail.url}\" alt=\"${p.title}\" /></div>` : ''}
+                      <div class="post-content">
+                        <h3 class="post-title">${p.title}</h3>
+                        <p class="post-meta">${new Date(p.date).toLocaleDateString()} • <code>${p.slug}</code></p>
+                        <div class="form-actions">
+                          <button type="button" class="btn-small delete-post-btn" data-id="${p.__id}">Delete</button>
+                        </div>
+                      </div>
+                    </article>
+                  </li>`).join('');
+            });
+            console.log('Registering messages listener');
+            Blog.listenMessagesForAdmin((msgs)=>{
+              console.log('listenMessagesForAdmin fetched', Array.isArray(msgs)?msgs.length:0, 'messages');
+              messagesCache = msgs || [];
+              renderMessages(messagesSearch && messagesSearch.value);
+            });
+            if(messagesSearch){
+              messagesSearch.addEventListener('input', debounce((e)=>{ renderMessages(e.target.value); }, 200));
+            }
+          }else{
+            ensureVisibleLogin();
+          }
+        }
+
+        // Delegate delete clicks from manage list
+        manageList.addEventListener('click', async (e) => {
+          const btn = e.target.closest('.delete-post-btn');
+          if(!btn) return;
+          const id = btn.dataset.id;
+          if(!id) return;
+          const ok = window.confirm('Delete this post? This action cannot be undone.');
+          if(!ok) return;
+          try{
+            console.log('Deleting post', id);
+            btn.disabled = true;
+            btn.textContent = 'Deleting...';
+            await Blog.deletePost(id);
+            console.log('Deleted post', id);
+            const li = btn.closest('li.post');
+            if(li) li.remove();
+          }catch(err){
+            alert(err.message || 'Failed to delete post');
+            btn.disabled = false;
+            btn.textContent = 'Delete';
+          }
+        });
+
+        // Delegate delete clicks from messages list
+        if(messagesList){
+          messagesList.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.delete-message-btn');
+            if(!btn) return;
+            const id = btn.dataset.id;
+            if(!id) return;
+            const ok = window.confirm('Delete this message? This action cannot be undone.');
+            if(!ok) return;
+            try{
+              console.log('Deleting message', id);
+              btn.disabled = true;
+              btn.textContent = 'Deleting...';
+              await Blog.deleteMessage(id);
+              console.log('Deleted message', id);
+              // remove from cache and re-render
+              messagesCache = messagesCache.filter(m => m.id !== id);
+              renderMessages(messagesSearch && messagesSearch.value);
+            }catch(err){
+              console.error('Delete message failed', err);
+              alert(err.message || 'Failed to delete message');
+              btn.disabled = false;
+              btn.textContent = 'Delete';
+            }
+          });
+        }
+
+        loginForm.addEventListener('submit', async (e)=>{
+          e.preventDefault();
+          const u = document.getElementById('user').value.trim();
+          const p = document.getElementById('pass').value;
+          try{
+            await Blog.login(u,p);
+            refreshUI();
+          }catch(err){
+            alert(err.message || 'Login failed');
+          }
+        });
+
+        logoutBtn.addEventListener('click', async ()=>{ if(window.Blog && Blog.logout) { await Blog.logout(); } refreshUI(); });
+
+        thumbnailInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) showThumbnailPreview(e.target.files[0]);
+        });
+        removeThumbnailBtn.addEventListener('click', removeThumbnail);
+        imagesInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files.length > 0) showImagesPreview(e.target.files);
+        });
+
+        postForm.addEventListener('submit', async (e)=>{
+          e.preventDefault();
+          const title = document.getElementById('title').value.trim();
+          const date = document.getElementById('date').value;
+          const content = document.getElementById('content').value.trim();
+          if(!title || !date || !content) return;
+          statusEl.textContent = 'Publishing...';
+          statusEl.style.display = 'block';
+          try{
+            const post = await Blog.addPost({ title, date, content, thumbnailDataURL: currentThumbnail, imagesDataURLs: currentImages });
+            statusEl.textContent = `Published: ${post.title}`;
+            postForm.reset();
+            removeThumbnail();
+            imagesPreview.innerHTML = '';
+            currentImages = [];
+            setToday();
+          }catch(err){
+            statusEl.textContent = 'Failed: ' + (err.message || String(err));
+          }
+        });
+
+        if(window.Blog && typeof Blog.onAuthChanged === 'function'){
+          Blog.onAuthChanged(refreshUI);
+        }
+        refreshUI();
+
+        // S3 test button handler (admin-only endpoint)
+        const s3TestBtn = document.getElementById('s3-test-btn');
+        const s3TestResult = document.getElementById('s3-test-result');
+  const cloudinaryTestBtn = document.getElementById('cloudinary-test-btn');
+  const cloudinaryTestResult = document.getElementById('cloudinary-test-result');
+        if(s3TestBtn){
+          s3TestBtn.addEventListener('click', async ()=>{
+            s3TestBtn.disabled = true;
+            s3TestBtn.textContent = 'Testing...';
+            s3TestResult.textContent = '';
+            try{
+              const resp = await fetch('/api/admin/s3-test', { method: 'POST', credentials: 'include' });
+              if(!resp.ok) throw new Error('Status '+resp.status);
+              const data = await resp.json();
+              s3TestResult.textContent = data && data.url ? `OK: ${data.key}` : 'OK';
+              // show clickable link when present
+              if(data && data.url){
+                const a = document.createElement('a');
+                a.href = data.url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.textContent = ' open';
+                s3TestResult.appendChild(a);
+              }
+            }catch(err){
+              console.error('S3 test failed', err);
+              s3TestResult.textContent = 'Failed: '+(err.message||err);
+            }finally{
+              s3TestBtn.disabled = false;
+              s3TestBtn.textContent = 'S3 test';
+            }
+          });
+        }
+        if(cloudinaryTestBtn){
+          cloudinaryTestBtn.addEventListener('click', async ()=>{
+            cloudinaryTestBtn.disabled = true;
+            cloudinaryTestBtn.textContent = 'Testing...';
+            cloudinaryTestResult.textContent = '';
+            try{
+              const resp = await fetch('/api/admin/cloudinary-test', { method: 'POST', credentials: 'include' });
+              if(!resp.ok) throw new Error('Status '+resp.status);
+              const data = await resp.json();
+              cloudinaryTestResult.textContent = data && data.url ? `OK: ${data.key}` : 'OK';
+              if(data && data.url){
+                const a = document.createElement('a');
+                a.href = data.url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                a.textContent = ' open';
+                cloudinaryTestResult.appendChild(a);
+              }
+            }catch(err){
+              console.error('Cloudinary test failed', err);
+              cloudinaryTestResult.textContent = 'Failed: '+(err.message||err);
+            }finally{
+              cloudinaryTestBtn.disabled = false;
+              cloudinaryTestBtn.textContent = 'Cloudinary test';
+            }
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

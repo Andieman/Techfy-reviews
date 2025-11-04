@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public read access to posts and admins (admins doc contains no sensitive data beyond existence)
+    match /posts/{postId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
+    match /admins/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid; // admin can read own doc
+      allow write: if false; // add/remove admins via console
+    }
+
+    function isAdmin() {
+      return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+  }
+}

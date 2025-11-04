@@ -1,0 +1,14 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
+
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/(default)/documents/admins/$(request.auth.uid));
+    }
+  }
+}

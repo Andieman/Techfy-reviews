@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en" class="region-us">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Archive • Techfy Reviews</title>
+    <meta name="description" content="Blog archive" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>Techfy Reviews</h1>
+      <p class="tagline">The Latest Gadgets: Honest Reviews, Expert Analysis, and Tech News.</p>
+      <nav class="site-nav">
+        <a href="index.html">Home</a>
+        <a href="blog.html">Archive</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="disclaimer.html">Disclaimer</a>
+        <a href="admin.html">Admin</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section aria-labelledby="post-viewing">
+        <article id="post-view" class="post" style="display:none"></article>
+      </section>
+
+      <section aria-labelledby="all-posts">
+        <h2 id="all-posts">All posts</h2>
+        <ul class="post-list" id="archive-list"></ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <small>&copy; <span id="year"></span> Techfy Reviews</small>
+    </footer>
+
+    <script src="./posts.js"></script>
+    <script src="./script.js"></script>
+    <script>
+      (function(){
+        function renderFromHash(){
+          const slug = location.hash ? location.hash.slice(1) : '';
+          if(slug){ Blog.renderPost(slug, 'post-view'); }
+        }
+        window.addEventListener('hashchange', renderFromHash);
+        renderFromHash();
+      })();
+    </script>
+  </body>
+</html>

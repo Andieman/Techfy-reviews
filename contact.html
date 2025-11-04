@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" class="region-us">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contact • Techfy Reviews</title>
+    <meta name="description" content="Contact the author" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <h1>Techfy Reviews</h1>
+      <p class="tagline">The Latest Gadgets: Honest Reviews, Expert Analysis, and Tech News.</p>
+      <nav class="site-nav">
+        <a href="index.html">Home</a>
+        <a href="blog.html">Archive</a>
+        <a href="about.html">About</a>
+        <a href="contact.html">Contact</a>
+        <a href="disclaimer.html">Disclaimer</a>
+        <a href="admin.html">Admin</a>
+      </nav>
+    </header>
+
+    <main class="container">
+      <section>
+        <h2>Contact</h2>
+        <div class="form-card">
+          <form id="contact-form">
+            <div class="form-group">
+              <label for="name">Name</label>
+              <input id="name" name="name" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" required />
+            </div>
+            <div class="form-group">
+              <label for="message">Message</label>
+              <textarea id="message" name="message" required></textarea>
+            </div>
+            <div class="form-actions">
+              <button class="btn" type="submit">Send</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <small>&copy; <span id="year"></span> Techfy Reviews</small>
+    </footer>
+
+    <script src="./script.js"></script>
+    <script>
+      (function(){
+        const form = document.getElementById('contact-form');
+        if(!form) return;
+        const notice = document.createElement('p');
+        notice.className = 'notice';
+        form.parentNode.insertBefore(notice, form);
+
+        form.addEventListener('submit', async (e)=>{
+          e.preventDefault();
+          notice.textContent = 'Sending...';
+          const data = {
+            name: form.name.value.trim(),
+            email: form.email.value.trim(),
+            message: form.message.value.trim()
+          };
+          if(!data.name || !data.email || !data.message){ notice.textContent = 'Please complete all fields.'; return; }
+          try{
+            const res = await fetch((window.API_BASE||'') + '/api/contact', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(data),
+              credentials: 'include'
+            });
+            if(!res.ok){ const j = await res.json().catch(()=>null); throw new Error((j && j.error) || res.statusText); }
+            notice.textContent = 'Message sent — thanks!';
+            form.reset();
+          }catch(err){
+            notice.textContent = 'Failed to send: ' + (err.message || err);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

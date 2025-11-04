@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: techfy-reviews-web
+    env: docker
+    dockerfilePath: Dockerfile
+    plan: starter
+    instanceCount: 1
